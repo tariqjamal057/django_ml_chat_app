@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="description"
+              content="{% block meta_description %}{% endblock meta_description %}">
+        <meta name="keywords"
+              content="{% block meta_keywords %}{% endblock meta_keywords %}">
+        <title>
+            {% block title %}
+            {% endblock title %}
+        </title>
+        <style>
+            .auth-container {
+                display: flex;
+                min-height: 100vh;
+            }
+            .form-side {
+                width: 50%;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                padding: 2rem;
+            }
+            .image-side {
+                width: 50%;
+                background-image: url('https://images.unsplash.com/photo-1525498128493-380d1990a112?q=80&w=1935&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D');
+                background-size: cover;
+                background-position: center;
+            }
+            @media (max-width: 768px) {
+                .auth-container {
+                    flex-direction: column;
+                }
+                .form-side, .image-side {
+                    width: 100%;
+                }
+                .image-side {
+                    height: 30vh;
+                }
+            }
+        </style>
+        {% block css %}
+        {% endblock css %}
+    </head>
+    <body class="bg-gray-50">
+        {% block content %}
+        {% endblock content %}
+        {% block js %}
+        {% endblock js %}
+        <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    </body>
+</html>
