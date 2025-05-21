@@ -1,0 +1,15 @@
+<ul class="divide-y max-h-96 overflow-y-auto">
+    {% for member in members %}
+        <li class="py-3 flex items-center {% if member == request.user %}bg-indigo-50{% endif %}">
+            <div class="flex-1">
+                <p class="font-medium">{{ member.username }}</p>
+                <p class="text-sm text-gray-500">{{ member.email }}</p>
+            </div>
+            {% if member == group.created_by %}
+                <span class="bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded">Admin</span>
+            {% endif %}
+        </li>
+    {% empty %}
+        <li class="py-3 text-center text-gray-500">No members found</li>
+    {% endfor %}
+</ul>

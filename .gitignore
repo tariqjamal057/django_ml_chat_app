@@ -3,3 +3,6 @@ __pycache__/
 
 # env file
 .env
+
+# migration files
+migrations/

@@ -1,0 +1,534 @@
+{% extends 'chat/layout/base.html' %}
+{% load chat_filters %}
+{% block title %}{{ group.name }}{% endblock %}
+{% block css %}
+    <style>
+        .h-90vh {
+            height: 83.8vh !important;
+        }
+
+        .message-container {
+            display: flex;
+            margin-bottom: 1rem;
+            max-width: 80%;
+        }
+
+        .message-container.sent {
+            margin-left: auto;
+            justify-content: flex-end;
+        }
+
+        .message-container.received {
+            margin-right: auto;
+            justify-content: flex-start;
+        }
+
+        .message-bubble {
+            border-radius: 0.75rem;
+            padding: 0.75rem;
+            position: relative;
+            max-width: 100%;
+            word-wrap: break-word;
+        }
+
+        .message-bubble.sent {
+            background-color: #e0e7ff;
+            color: #312e81;
+            border-top-right-radius: 0;
+        }
+
+        .message-bubble.received {
+            background-color: #f1f0f0;
+            color: #000;
+            border-top-left-radius: 0;
+        }
+
+        .message-metadata {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.25rem;
+        }
+
+        .message-time {
+            font-size: 0.75rem;
+            color: #8696a0;
+            margin-left: 0.5rem;
+        }
+    </style>
+{% endblock css %}
+{% block content %}
+    <div class="flex flex-col h-90vh">
+        <!-- Header -->
+        <header class="bg-white border-b p-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold">{{ group.name }}</h1>
+                <p class="text-sm text-gray-500">
+                    {{ group.members.count }} members
+                    <button class="text-white hover:bg-indigo-700 text-xs ml-1 bg-indigo-800 py-1 px-2 rounded-sm"
+                            hx-get="{% url 'group_members' group.id %}"
+                            hx-target="#members-modal-content"
+                            hx-trigger="click"
+                            onclick="document.getElementById('members-modal').classList.remove('hidden')">
+                        View all
+                    </button>
+                </p>
+            </div>
+            <a href="{% url 'group_list' %}"
+               class="text-indigo-600 hover:text-indigo-800">Back to Groups</a>
+        </header>
+        <div id="members-modal"
+             class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+            <div class="bg-white rounded-lg p-6 w-full max-w-md">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold">Group Members</h2>
+                    <button onclick="document.getElementById('members-modal').classList.add('hidden')"
+                            class="text-gray-500 hover:text-gray-700">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             class="h-6 w-6"
+                             fill="none"
+                             viewBox="0 0 24 24"
+                             stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <div id="members-modal-content">
+                    <div class="flex justify-center">
+                        <svg class="animate-spin h-8 w-8 text-indigo-600"
+                             xmlns="http://www.w3.org/2000/svg"
+                             fill="none"
+                             viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                            </path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Chat Area -->
+        <div class="flex-1 overflow-y-auto p-4" id="chat-messages">
+            {% for message in messages %}
+                <div class="message-container {% if message.user == request.user %}sent{% else %}received{% endif %}">
+                    <div class="message-bubble {% if message.user == request.user %}sent{% else %}received{% endif %} {% if message.is_abusive %}abusive-message{% endif %}">
+                        <div class="message-metadata">
+                            <span class="font-semibold text-sm">{{ message.user.username }}</span>
+                            <span class="message-time">{{ message.created_at|date:"M d, Y H:i" }}</span>
+                        </div>
+                        <div class="message-content" data-message-id="{{ message.id }}">{{ message|mask_abusive_content:request.user }}</div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        <!-- Message Input -->
+        <div class="border-t p-4 bg-white">
+            <form id="chat-form" class="flex gap-2">
+                <div class="relative flex-1">
+                    <textarea id="message-input"
+                              placeholder="Type a message..."
+                              class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                              rows="1"></textarea>
+                    <div id="tag-suggestions"
+                         class="absolute bottom-full left-0 w-full bg-white border rounded-lg shadow-lg hidden max-h-40 overflow-y-auto">
+                        <!-- Tag suggestions will appear here -->
+                    </div>
+                </div>
+                <button type="submit"
+                        class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 h-11">Send</button>
+            </form>
+        </div>
+        <!-- Abusive Word Report Modal -->
+        <div id="report-modal"
+             class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+            <div class="bg-white rounded-lg p-6 w-full max-w-md">
+                <h2 class="text-xl font-bold mb-4">Report Abusive Word</h2>
+                <p class="mb-4">Select the word you want to report as abusive:</p>
+                <div class="mb-4 p-3 bg-gray-100 rounded-lg" id="report-message-content"></div>
+                <div class="mb-4">
+                    <input type="text"
+                           id="report-word"
+                           placeholder="Enter the abusive word"
+                           class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input type="hidden" id="report-message-id">
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button id="cancel-report-btn"
+                            class="px-4 py-2 border rounded-lg hover:bg-gray-50">Cancel</button>
+                    <button id="confirm-report-btn"
+                            class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">Report</button>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+{% block js %}
+    <script src="https://unpkg.com/htmx.org@1.9.2"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const chatMessages = document.getElementById('chat-messages');
+            const chatForm = document.getElementById('chat-form');
+            const messageInput = document.getElementById('message-input');
+            const tagSuggestions = document.getElementById('tag-suggestions');
+            const reportModal = document.getElementById('report-modal');
+            const reportMessageContent = document.getElementById('report-message-content');
+            const reportWord = document.getElementById('report-word');
+            const reportMessageId = document.getElementById('report-message-id');
+            const cancelReportBtn = document.getElementById('cancel-report-btn');
+            const confirmReportBtn = document.getElementById('confirm-report-btn');
+
+            let taggedUsers = [];
+            let currentTagQuery = '';
+            let tagStartIndex = -1;
+
+            const groupId = {
+                {
+                    group.id
+                }
+            };
+            const socket = new WebSocket(
+                'ws://' + window.location.host + '/ws/chat/' + groupId + '/'
+            );
+
+
+            socket.onopen = function(e) {
+                console.log('WebSocket connection established');
+            };
+
+            socket.onerror = function(e) {
+                console.error('WebSocket error:', e);
+            };
+
+            socket.onmessage = function(e) {
+                const data = JSON.parse(e.data);
+                addMessage(data);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            };
+
+            socket.onclose = function(e) {
+                console.error('Chat socket closed unexpectedly');
+            };
+
+            chatForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+
+                const message = messageInput.value.trim();
+                if (message) {
+                    const tagged = extractTaggedUsers(message);
+
+                    socket.send(JSON.stringify({
+                        'message': message,
+                        'user_id': {
+                            {
+                                request.user.id
+                            }
+                        },
+                        'tagged_users': tagged.userIds
+                    }));
+
+                    messageInput.value = '';
+                    taggedUsers = [];
+                }
+            });
+
+            // Rest of your event handlers remain the same...
+
+            function addMessage(data) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message-container ${data.user_id == {{ request.user.id }} ? 'sent' : 'received'}`;
+
+                const isCurrentUser = data.user_id == {
+                    {
+                        request.user.id
+                    }
+                };
+                const isTagged = data.tagged_users.includes({
+                    {
+                        request.user.id
+                    }
+                });
+
+                fetch(`/chat/api/get-filtered-message/${data.message_id}/`)
+                    .then(response => response.json())
+                    .then(result => {
+                        let messageContent = result.filtered_content || data.message;
+
+                        let messageHtml = `
+                    <div class="message-bubble ${isCurrentUser ? 'sent' : 'received'} ${data.is_abusive ? 'abusive-message' : ''}">
+                        <div class="message-metadata">
+                            <span class="font-semibold text-sm">${data.username}</span>
+                            <span class="message-time">${formatDate(data.created_at)}</span>
+                        </div>
+                        <div class="message-content" data-message-id="${data.message_id}">
+                            ${messageContent}
+                        </div>
+                    `;
+
+
+                        messageHtml += `</div>`;
+                        messageDiv.innerHTML = messageHtml;
+
+                        if ((isCurrentUser || isTagged) && !data.is_abusive) {
+                            const contentDiv = messageDiv.querySelector('.message-content');
+                            contentDiv.addEventListener('dblclick', function() {
+                                showReportModal(data.message_id, data.message);
+                            });
+                        }
+
+                        chatMessages.appendChild(messageDiv);
+                        chatMessages.scrollTop = chatMessages.scrollHeight;
+                    })
+                    .catch(error => {
+                        console.error('Error fetching filtered message:', error);
+                        // Fallback to simple client-side censoring if API call fails
+                        let messageContent = data.is_abusive && !isCurrentUser && !isTagged ?
+                            censorMessage(data.message) : data.message;
+
+                        // Create fallback message HTML with proper styling
+                        let messageHtml = `
+                    <div class="message-bubble ${isCurrentUser ? 'sent' : 'received'} ${data.is_abusive ? 'abusive-message' : ''}">
+                        <div class="message-metadata">
+                            <span class="font-semibold text-sm">${data.username}</span>
+                            <span class="message-time">${formatDate(data.created_at)}</span>
+                        </div>
+                        <div class="message-content" data-message-id="${data.message_id}">
+                            ${messageContent}
+                        </div>
+                    `;
+
+                        if (data.tagged_users && data.tagged_users.length > 0) {
+                            messageHtml += `
+                            <div class="mt-1 text-xs text-gray-500">
+                                Tagged: 
+                        `;
+
+                            data.tagged_users.forEach(userId => {
+                                messageHtml += `<span class="bg-gray-200 px-1 py-0.5 rounded">User ${userId}</span> `;
+                            });
+
+                            messageHtml += `</div>`;
+                        }
+                        messageHtml += `</div>`;
+                        messageDiv.innerHTML = messageHtml;
+
+                        if ((isCurrentUser || isTagged) && !data.is_abusive) {
+                            const contentDiv = messageDiv.querySelector('.message-content');
+                            contentDiv.addEventListener('dblclick', function() {
+                                showReportModal(data.message_id, data.message);
+                            });
+                        }
+
+                        chatMessages.appendChild(messageDiv);
+                        chatMessages.scrollTop = chatMessages.scrollHeight;
+                    });
+            }
+
+            function censorMessage(message) {
+                return message.replace(/\b(idiot|stupid|fuck|ass|bitch|shit)\b/gi, match => '*'.repeat(match.length));
+            }
+
+            function formatDate(dateString) {
+                const date = new Date(dateString);
+                return date.toLocaleString();
+            }
+
+            function showReportModal(messageId, content) {
+                reportMessageContent.textContent = content;
+                reportMessageId.value = messageId;
+                reportWord.value = '';
+                reportModal.classList.remove('hidden');
+            }
+
+            cancelReportBtn.addEventListener('click', function() {
+                reportModal.classList.add('hidden');
+            });
+
+            confirmReportBtn.addEventListener('click', function() {
+                const word = reportWord.value.trim();
+                const messageId = reportMessageId.value;
+
+                if (!word) {
+                    alert('Please enter the abusive word');
+                    return;
+                }
+
+                fetch('/chat/api/report-abusive-word/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': getCookie('csrftoken')
+                        },
+                        body: JSON.stringify({
+                            word: word,
+                            message_id: messageId
+                        })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            reportModal.classList.add('hidden');
+                            alert('Word reported successfully');
+                        } else {
+                            alert(data.error || 'An error occurred while reporting the word');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert('An error occurred while reporting the word');
+                    });
+            });
+
+            messageInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                const maxHeight = window.innerHeight * 0.5;
+                const newHeight = Math.min(this.scrollHeight, maxHeight);
+                this.style.height = newHeight + 'px';
+
+                const text = this.value;
+                const caretPos = this.selectionStart;
+
+                const lastAtIndex = text.lastIndexOf('@', caretPos - 1);
+
+                if (lastAtIndex !== -1) {
+                    const textAfterAt = text.substring(lastAtIndex + 1, caretPos);
+
+                    if (!textAfterAt.includes(' ')) {
+                        tagStartIndex = lastAtIndex;
+                        currentTagQuery = textAfterAt;
+                        fetchTagSuggestions(textAfterAt);
+                    } else {
+                        hideTagSuggestions();
+                    }
+                } else {
+                    hideTagSuggestions();
+                }
+            });
+
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            function getCookie(name) {
+                let cookieValue = null;
+                if (document.cookie && document.cookie !== '') {
+                    const cookies = document.cookie.split(';');
+                    for (let i = 0; i < cookies.length; i++) {
+                        const cookie = cookies[i].trim();
+                        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                            break;
+                        }
+                    }
+                }
+                return cookieValue;
+            }
+
+            document.querySelectorAll('.message-content').forEach(content => {
+                content.addEventListener('dblclick', function() {
+                    const messageId = this.dataset.messageId;
+                    showReportModal(messageId, this.textContent);
+                });
+            });
+
+            // Tag suggestion functions
+            function fetchTagSuggestions(query) {
+                fetch(`/chat/api/get-users-for-tagging/?q=${query}&group_id=${groupId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.users && data.users.length > 0) {
+                            showTagSuggestions(data.users);
+                        } else {
+                            hideTagSuggestions();
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error fetching tag suggestions:', error);
+                        hideTagSuggestions();
+                    });
+            }
+
+            function showTagSuggestions(users) {
+                tagSuggestions.innerHTML = '';
+
+                users.forEach(user => {
+                    const div = document.createElement('div');
+                    div.className = 'p-2 hover:bg-indigo-50 cursor-pointer';
+                    div.textContent = user.username;
+                    div.dataset.userId = user.id;
+                    div.dataset.username = user.username;
+
+                    div.addEventListener('click', function() {
+                        selectTagSuggestion(this);
+                    });
+
+                    tagSuggestions.appendChild(div);
+                });
+
+                if (users.length > 0) {
+                    highlightSuggestion(0);
+                    tagSuggestions.classList.remove('hidden');
+                } else {
+                    hideTagSuggestions();
+                }
+            }
+
+            function hideTagSuggestions() {
+                tagSuggestions.classList.add('hidden');
+                tagStartIndex = -1;
+                currentTagQuery = '';
+            }
+
+            function highlightSuggestion(index) {
+                const suggestions = tagSuggestions.querySelectorAll('div');
+                suggestions.forEach(el => el.classList.remove('bg-indigo-100'));
+
+                if (index >= 0 && index < suggestions.length) {
+                    suggestions[index].classList.add('bg-indigo-100');
+                    suggestions[index].scrollIntoView({
+                        block: 'nearest'
+                    });
+                }
+            }
+
+            function selectTagSuggestion(element) {
+                const username = element.dataset.username;
+                const userId = element.dataset.userId;
+
+                const text = messageInput.value;
+                const newText = text.substring(0, tagStartIndex) + '@' + username + ' ' + text.substring(tagStartIndex + currentTagQuery.length + 1);
+
+                messageInput.value = newText;
+
+                taggedUsers.push({
+                    id: userId,
+                    username: username,
+                    startIndex: tagStartIndex,
+                    endIndex: tagStartIndex + username.length + 1
+                });
+
+                hideTagSuggestions();
+
+                setTimeout(() => {
+                    messageInput.focus();
+                    messageInput.selectionStart = tagStartIndex + username.length + 2;
+                    messageInput.selectionEnd = tagStartIndex + username.length + 2;
+                }, 0);
+            }
+
+            function extractTaggedUsers(message) {
+                const userIds = [];
+                const usernames = [];
+
+                taggedUsers.forEach(user => {
+                    if (message.includes('@' + user.username)) {
+                        userIds.push(user.id);
+                        usernames.push(user.username);
+                    }
+                });
+
+                return {
+                    userIds,
+                    usernames
+                };
+            }
+        });
+    </script>
+{% endblock %}

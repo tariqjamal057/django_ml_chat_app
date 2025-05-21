@@ -1,0 +1,38 @@
+{% extends 'chat/layout/base.html' %}
+{% block title %}My Groups{% endblock %}
+{% block content %}
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-2xl font-bold">My Groups</h1>
+            <a href="{% url 'user_list' %}"
+               class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Create New Group</a>
+        </div>
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <ul class="divide-y">
+                {% for group in groups %}
+                    <li>
+                        <a href="{% url 'group_detail' group.id %}"
+                           class="block p-4 hover:bg-gray-50">
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <h2 class="text-lg font-semibold">{{ group.name }}</h2>
+                                    <p class="text-sm text-gray-500">{{ group.members.count }} members • Created {{ group.created_at|date:"M d, Y" }}</p>
+                                </div>
+                                <div class="text-indigo-600">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         class="h-5 w-5"
+                                         viewBox="0 0 20 20"
+                                         fill="currentColor">
+                                        <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" />
+                                    </svg>
+                                </div>
+                            </div>
+                        </a>
+                    </li>
+                {% empty %}
+                    <li class="p-4 text-center text-gray-500">You don't have any groups yet. Create a new group to start chatting!</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+{% endblock %}

@@ -1,16 +1,19 @@
-from django.shortcuts import render, redirect
-from django.contrib.auth import authenticate, login, logout
-from django.contrib.auth.models import User
-from django.contrib import messages
-from django.views import View
 import random
 import string
+
+from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.models import User
+from django.shortcuts import redirect, render
+from django.views import View
 
 
 class LoginView(View):
     template_name = "login.html"
 
     def get(self, request):
+        if request.user.is_authenticated:
+            return redirect("user_list")
         return render(request, self.template_name)
 
     def post(self, request):
@@ -33,7 +36,8 @@ class LoginView(View):
                     request.session.set_expiry(24 * 60 * 60)
 
                 login(request, user)
-                return redirect("home")
+                # Redirect to user list page after login
+                return redirect("user_list")
             else:
                 messages.error(request, "Invalid email or password")
         except User.DoesNotExist:
@@ -46,6 +50,9 @@ class RegisterView(View):
     template_name = "register.html"
 
     def get(self, request):
+        # If user is already logged in, redirect to user list
+        if request.user.is_authenticated:
+            return redirect("user_list")
         return render(request, self.template_name)
 
     def post(self, request):
@@ -58,18 +65,16 @@ class RegisterView(View):
             return render(request, self.template_name)
 
         username = self.generate_username(name, email)
-        user = User.objects.create_user(
-            username=username, email=email, password=password
-        )
+        user = User.objects.create_user(username=username, email=email, password=password)
         name_parts = name.split(" ", 1)
         user.first_name = name_parts[0]
         if len(name_parts) > 1:
             user.last_name = name_parts[1]
         user.save()
 
-        # Log the user in
-        login(request, user)
-        return redirect("home")
+        # Redirect to login page after registration instead of logging in automatically
+        messages.success(request, "Registration successful! Please log in.")
+        return redirect("login")
 
     def generate_username(self, name, email):
         """Generate a random username based on name and email"""
