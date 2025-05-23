@@ -1,4 +1,6 @@
+import random
 import re
+import string
 
 from django import template
 
@@ -26,7 +28,8 @@ def mask_abusive_content(message_obj, viewer):
                 if viewer == sender or viewer.username in tagged_:
                     processed.append(word)
                 else:
-                    processed.append("*" * len(word))
+                    all_chars = string.ascii_letters + string.digits + "#$%^&*!@"
+                    processed.append('#' + ''.join(random.choice(all_chars) for _ in range(len(word)-1)))
             else:
                 processed.append(word)
         return " ".join(processed)
