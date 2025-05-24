@@ -181,11 +181,7 @@
             let currentTagQuery = '';
             let tagStartIndex = -1;
 
-            const groupId = {
-                {
-                    group.id
-                }
-            };
+            const groupId = {{ group.id }};
             const socket = new WebSocket(
                 'ws://' + window.location.host + '/ws/chat/' + groupId + '/'
             );
@@ -218,11 +214,7 @@
 
                     socket.send(JSON.stringify({
                         'message': message,
-                        'user_id': {
-                            {
-                                request.user.id
-                            }
-                        },
+                        'user_id': {{ request.user.id }},
                         'tagged_users': tagged.userIds
                     }));
 
@@ -237,16 +229,8 @@
                 const messageDiv = document.createElement('div');
                 messageDiv.className = `message-container ${data.user_id == {{ request.user.id }} ? 'sent' : 'received'}`;
 
-                const isCurrentUser = data.user_id == {
-                    {
-                        request.user.id
-                    }
-                };
-                const isTagged = data.tagged_users.includes({
-                    {
-                        request.user.id
-                    }
-                });
+                const isCurrentUser = data.user_id == {{ request.user.id }};
+                const isTagged = data.tagged_users.includes({{ request.user.id }});
 
                 fetch(`/chat/api/get-filtered-message/${data.message_id}/`)
                     .then(response => response.json())
