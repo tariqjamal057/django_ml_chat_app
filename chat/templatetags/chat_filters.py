@@ -6,8 +6,9 @@ from django import template
 
 from chat.utils import AbusiveWordChecker
 
-register = template.Library()
+WORDS_NOT_TO_HIDE = ["you", "Your", "your", "Yourself", "yourself"]
 
+register = template.Library()
 
 @register.filter
 def mask_abusive_content(message_obj, viewer):
@@ -24,7 +25,7 @@ def mask_abusive_content(message_obj, viewer):
         for word in words:
             clean = re.sub(r"[^a-zA-Z]", "", word.lower())
             is_abusive_ = AbusiveWordChecker(clean)
-            if is_abusive_.check():
+            if is_abusive_.check() and word not in WORDS_NOT_TO_HIDE:
                 if viewer == sender or viewer.username in tagged_:
                     processed.append(word)
                 else:
